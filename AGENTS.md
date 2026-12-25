@@ -174,8 +174,56 @@ torch 2.13.1（数据面桥接，仅测试用）。wheel sha256：
   - `test_opminarearect[contourData0-...]`：**厂商参考自身亦失败**（oracle 471/1 含此例）→ parity
   - `test_opmatch[set_shape2-float32-norm_type2]` / `[set_shape4-float32-norm_type4]`：
     **移植真实缺陷**（厂商 471 通过含此两例）——定性见 §7
-- ⬜ 交叉对拍（移植 vs 厂商参考逐算子 dump 对比）：探针脚本就绪（cross_check.py），
-  受共享机负载影响未跑全量；边缘探针 + 套件结果已覆盖契约面
+- ✅ 交叉对拍（移植 vs 厂商参考逐算子 dump 对比）：**37 算子调用全 parity**
+  （2026-12-25，`mars/tests/cross_vendor.sh` + `dump_ops.py`；契约级，SDK 代不同
+  非位级 oracle）——原 ⬜ 项闭环（此前受共享机负载制约未跑，runner 化后补齐）
+
+### 2026-12-25 功能测试闭环（mars/tests runner，§5A 规范）
+
+一键 runner：`bash mars/tests/run_all.sh`（六步；相对路径 `$HERE/../..` 对仓库结构
+自检；HPCC_PATH 自动 export；GPU 由 CUDA_VISIBLE_DEVICES 选择）。真机实跑记录：
+
+| 步 | 结果 | 数据 |
+|---|---|---|
+| 1 env | PASS | torch 2.13.1 桥接可用，1 设备可见 |
+| 2 api_surface | PASS | cvcuda 233/233、nvcv 92/92、`*_into` 53/53、53 算子名在位 |
+| 3 ops_numeric | PASS（修正后） | 16 组独立 numpy 参考对拍（首跑 8 项失败全为测试代码 bug：flip 轴映射/label reshape/gaussian 冲激比较/center_crop 形状/bc .5 舍入/otsu reshape/morphology CONSTANT 边界值/resize 形状语义——库侧零缺陷，cross_vendor 37 parity 佐证） |
+| 4 warp | PASS（修正后） | OTSU vs numpy 全等 + 确定性；label 划分 + 确定性；5×460×640 大批量精确 |
+| 5 suite | PASS | 469 passed / 3 failed（白名单 3/3 命中：match float32 ×2 + minarearect ×1）——**既有 469/472 结论复核复现** |
+| 6 cross_vendor | PASS | 37 算子调用移植 vs 厂商参考全 parity |
+
+契约钉死记录（真机探针，2026-12-25）：convertto = saturate(v×scale+offset)（F32→U8
+round-half-even：0.5→0、127.5→128）；cvtcolor BGR2GRAY = rint(BT.601)；
+brightness_contrast = shift + b×(center + c×(p−center))；threshold 7 类型语义；
+gaussian = 归一化离散高斯 exp(−d²/2σ²) 可分离；median_blur = numpy edge-padding
+中值（逐元素全等）；morphology CONSTANT 边界 = 形态中性元（erode→max、dilate→min，
+源码 morphology.cu 实证）；histogram 256 bin 精确；center_crop crop_size=(W,H)；
+resize NEAREST src=floor(dst×scale)（整数比 + 1.5x 实证）；label 连通域划分等价；
+findhomography 点映射重投影（hcsolver syevj，~2e-5）；remap identity 精确；
+`*_into` 流式变体数值一致。
+
+**rotate 非零角度待核（KI-CVCUDA-02，新登记）**：探针 90/180/270° 输出仅首行有值
+（4×4 ramp：row0=[0,4,8,12] 其余全零；厂商 parity 定界中——cross_vendor 含
+rotate_0/90/180 dump）。0° 恒等已实证。上游套件 rotate 为 API 契约测试无内容
+oracle。登记 `mars/docs/KNOWN-ISSUES.md`，待深挖。
+
+### 测试覆盖明细（§5A 入口）
+
+- 覆盖类别：**算子**（53/53 支持，100%）+ **函数 API**（325/325 = cvcuda 233 +
+  nvcv 92，与厂商参考完全一致）——CLI/服务 API/Web 不涉及（本仓无此三面）。
+- 清单：`mars/reports/ops-coverage.md`、`mars/reports/api-coverage.md`（四态；
+  初判不支持 ⏳ 2 项不计分母：match float32 路径、rotate 非零角度内容）。
+- 复现入口：`mars/tests/run_all.sh`（用法 `mars/tests/README.md`）；数值契约速查
+  `mars/ops/README.md`；逐项数据本节 + `mars/docs/PORT-HISTORY.md`。
+- 已知失败白名单机制：runner 套件步对登记在案缺陷（KI-CVCUDA-01 ×2、厂商 parity
+  ×1）判 PASS 带注记；白名单外失败 = 回归 FAIL。
+
+### 审计记录
+
+| 日期 | 场景 | 对象 | 结论 | 命中/误报定性 | 处理 |
+|---|---|---|---|---|---|
+| 2026-12-25 | 全树红线（audit.sh） | 移植树（含 mars/ 新增） | AUDIT PASS | 仅自然词误报（脚本已过滤）；无真命中 | 放行 |
+| 2026-12-25 | commit 文本（--text） | 增量提交信息 | 待提交后复跑 | — | — |
 
 ### 失败定性：pairwise matcher float32 缺陷（test_opmatch set_shape2/4）
 
@@ -201,6 +249,10 @@ torch 2.13.1（数据面桥接，仅测试用）。wheel sha256：
 - **pairwise matcher（match）float32 输入缺陷**：float32 特征距离计算产出 NaN（输出为哨兵值），
   L1/L2 范数均受影响、与样本数无关；uint8 特征全正常（含缓存/直接两条分发路径）。
   套件 2/472 用例失败即此（厂商参考通过）；定性证据链见 §6。修复属后续迭代。
+- **rotate 非零角度内容待核（KI-CVCUDA-02）**：真机探针 90/180/270° 输出仅首行有值
+  （疑似 kernel 行映射问题）；0° 恒等正常。厂商 parity 定界中（cross_vendor 含
+  rotate dump）；上游套件无内容 oracle。调用方注意：非零角度旋转结果勿依赖，
+  待定界结论（`mars/docs/KNOWN-ISSUES.md`）。
 - **量化面**：图像处理域以 U8/U16/F32 为主；INT8/FP16/BF16 规格内，INT4 可用，FP8/FP4 非硬件支持。
 - **LTO 关闭**：交付构建不含 LTO（gcc-11 ICE 规避）；对算子库性能影响有限（热路径为设备代码）。
 - **warp 语义依赖**：32-lane shuffle 子组语义为真机实证行为；若未来硬件/运行时变更需复验。

@@ -1,0 +1,9 @@
+# cv-cuda-mars 测试/验证依赖（Python 3.12；精确版本单一事实源）
+# 安装（air-gapped 真机，离线 wheelhouse）:
+#   bash mars/scripts/install_deps.sh <venv>/bin/python
+# 说明: 库运行依赖为空（纯 C++/pybind11）；本文件为测试/验证面依赖。
+# torch 仅作测试数据面桥接（numpy -> GPU -> nvcv.Tensor），非库运行依赖；
+# 为平台 torch 构建（本地版本段携带 SDK 标识，依赖文件允许保留 SDK 版本）。
+numpy==1.26.4
+torch==2.13.1+torch2.13.1.hpcc3.10.2.6
+pytest==9.2.0
