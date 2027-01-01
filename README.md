@@ -10,20 +10,21 @@ processing operator library.
 
 ## 1. Overview
 
-CV-CUDA is an open-source project for building efficient, cloud-scale AI
-imaging and computer vision applications: GPU-accelerated image
-pre-/post-processing pipelines (55 operator classes — resize, color
-conversion, filtering, morphology, geometric transforms, feature detection,
-etc.), with a C API and Python bindings (`cvcuda` + `nvcv` modules,
-interoperable data plane via DLPack / `__cuda_array_interface__`). The
-upstream project is a collaboration between NVIDIA and ByteDance.
+CV-CUDA is an open-source GPU-accelerated computer vision operator library
+for building efficient, cloud-scale AI imaging and computer vision
+applications.
 
-- Upstream repository: [https://github.com/CVCUDA/CV-CUDA](https://github.com/CVCUDA/CV-CUDA) (tag `v0.7.0-beta`)
-- License: Apache-2.0 (see [LICENSE.md](LICENSE.md))
-- This repository is the upstream source ported to the Mars HTHPCC stack:
-  CUDA kernels compile to Mars GPU through the cu-bridge toolchain
-  (nvcc→cucc→htcc); runtime APIs map through the stack's compatibility layer.
-  Upstream README backup: [mars/README.orig.md](mars/README.orig.md).
+1. **Operators**: 55 operator classes — resize, color conversion, filtering,
+   morphology, geometric transforms, feature detection, etc.
+2. **Interfaces**: C API + Python bindings (`cvcuda` + `nvcv` modules);
+   interoperable data plane via DLPack / `__cuda_array_interface__`.
+3. **Upstream**: [CVCUDA/CV-CUDA](https://github.com/CVCUDA/CV-CUDA)
+   (tag `v0.7.0-beta`), Apache-2.0 (see [LICENSE.md](LICENSE.md)); a
+   collaboration between NVIDIA and ByteDance.
+4. **This repository**: upstream source ported to the Mars HTHPCC stack —
+   CUDA kernels compile to Mars GPU through the cu-bridge toolchain
+   (nvcc→cucc→htcc); runtime APIs map through the stack's compatibility
+   layer. Upstream README backup: [mars/README.orig.md](mars/README.orig.md).
 
 ### Versions
 
@@ -85,20 +86,21 @@ Reproducible runner: `bash mars/tests/run_all.sh` (six steps; details in
 
 ## 4. Prompt
 
-```text
-You are the cv-cuda-mars maintenance agent (CV-CUDA 0.7.0-beta -> Mars HTHPCC).
-Session gate: load mars-hpcc-github + mars-hpcc-offline-build + mars-hpcc-audit
-+ mars-hpcc-cv-cuda skills first; read their "pending verification / known gaps"
-sections. Real machine: ssh short commands, nohup+detach long GPU jobs, poll;
-pick a free GPU (ht-smi) under flock; HPCC_PATH before import torch; never
-pkill -f. Build: ninja in PATH, taskset -c 0-7 nice -n 10, cu-bridge heavy.
-Test: bash mars/tests/run_all.sh (API surface 233/92/53; suite whitelist;
-warp 32-lane regression). Red lines: no vendor ids / GPU model numbers /
-SDK versions in README; audit.sh before push; Conventional commits (no version
-numbers); Gitee mirror; Projects writeback.
-```
+Copy the prompt below to an AI agent (full version and constraints:
+[mars/PROMPT.md](mars/PROMPT.md)):
 
-Full version and constraints: [mars/PROMPT.md](mars/PROMPT.md).
+```text
+Install and verify CV-CUDA (cvcuda/nvcv) on a Mars HTHPCC machine. Execute in
+order, report the result of each step, and stop on failure:
+1. Detect environment: Mars GPU driver and HTHPCC SDK (with cu-bridge) in
+   place; Python 3.12, cmake >= 3.20, ninja available.
+2. Get sources: git clone this repository (3rdparty submodules materialized).
+3. Build: CMake + Ninja per mars/QUICK_START.md §1 (cu-bridge
+   toolchain; PIC on, LTO off), then build the Python wheel.
+4. Install: pip install the built cvcuda wheel in an isolated venv.
+5. Run demo and verify: bash mars/tests/run_all.sh (API surface, numeric
+   ops, upstream suite, cross-vendor parity).
+```
 
 ## 5. Build
 
@@ -128,11 +130,9 @@ export HPCC_PATH=$HPCC_PATH CUDA_VISIBLE_DEVICES=<free-gpu>
 bash mars/tests/run_all.sh
 ```
 
-Result summary (Mars GPU): upstream Python suite (59 files) **469 passed /
-3 failed** (whitelist: 2 match-float32 known port defects + 1 vendor-reference
-self-failure parity); API surface identical to vendor reference (cvcuda 233 /
-nvcv 92); warp 32-lane semantics regression pass; vendor cross-check parity
-pass. Details: [AGENTS.md](AGENTS.md) §6.
+> Detailed test conditions, per-item data and known defects (honest summary
+> in §2): [AGENTS.md](AGENTS.md) §6; runner usage:
+> [mars/tests/README.md](mars/tests/README.md).
 
 ## 7. Run (Demo)
 

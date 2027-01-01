@@ -9,16 +9,17 @@ CV-CUDA 的 Mars HTHPCC 移植版——GPU 加速的计算机视觉/图像处理
 
 ## 1. 概述
 
-CV-CUDA 是一个开源项目，用于构建高效的云端规模 AI 成像与计算机视觉应用：以 GPU 加速
-图像前/后处理管线（缩放、色彩转换、滤波、形态学、几何变换、特征检测等 55 类算子），
-提供 C API 与 Python 绑定（`cvcuda` + `nvcv` 模块，支持 DLPack/`__cuda_array_interface__`
-数据面互通）。上游起源为 NVIDIA 与 ByteDance 的协作项目。
+CV-CUDA 是一个开源的 GPU 加速计算机视觉算子库，用于构建高效的云端规模 AI 成像与
+计算机视觉应用。
 
-- 上游仓库：[https://github.com/CVCUDA/CV-CUDA](https://github.com/CVCUDA/CV-CUDA)（tag `v0.7.0-beta`）
-- 许可证：Apache-2.0（见 [LICENSE.md](LICENSE.md)）
-- 本仓库为上游源码在 Mars HTHPCC 栈上的移植：CUDA 内核经 cu-bridge 编译链
-  （nvcc→cucc→htcc）编译至 Mars GPU，运行时 API 经栈内兼容层映射。
-  上游 README 备份：[mars/README.orig.md](mars/README.orig.md)。
+1. **算子**：55 类算子——缩放、色彩转换、滤波、形态学、几何变换、特征检测等。
+2. **接口**：C API + Python 绑定（`cvcuda` + `nvcv` 模块）；数据面经
+   DLPack/`__cuda_array_interface__` 互通。
+3. **上游**：[CVCUDA/CV-CUDA](https://github.com/CVCUDA/CV-CUDA)（tag `v0.7.0-beta`），
+   Apache-2.0（见 [LICENSE.md](LICENSE.md)）；NVIDIA 与 ByteDance 协作项目。
+4. **本仓库**：上游源码在 Mars HTHPCC 栈上的移植——CUDA 内核经 cu-bridge 编译链
+   （nvcc→cucc→htcc）编译至 Mars GPU，运行时 API 经栈内兼容层映射。
+   上游 README 备份：[mars/README.orig.md](mars/README.orig.md)。
 
 ### 版本
 
@@ -71,18 +72,20 @@ CV-CUDA 是一个开源项目，用于构建高效的云端规模 AI 成像与�
 
 ## 4. 提示词
 
-```text
-你是 cv-cuda-mars 维护代理（CV-CUDA 0.7.0-beta → Mars HTHPCC）。
-会话门禁：先加载 mars-hpcc-github + mars-hpcc-offline-build + mars-hpcc-audit
-+ mars-hpcc-cv-cuda 技能；读其「待验证 / 已知缺口」节。真机：ssh 短命令、
-GPU 长任务 nohup+detached+轮询；选空闲卡（ht-smi）flock 排队；HPCC_PATH 先于
-import torch；禁 pkill -f。编译：ninja 在 PATH、taskset -c 0-7 nice -n 10、
-cu-bridge 重负载。测试：bash mars/tests/run_all.sh（API 面 233/92/53；套件
-白名单；warp 32-lane 回归）。红线：README 禁厂商标识/GPU 型号/SDK 版本号；
-推送前 audit.sh；Conventional commits（无版本号）；Gitee 镜像；Projects 回写。
-```
+复制以下提示词给 AI agent（完整版与约束见 [mars/PROMPT.md](mars/PROMPT.md)）：
 
-完整版与约束：[mars/PROMPT.md](mars/PROMPT.md)。
+```text
+在 Mars HTHPCC 真机环境安装并验证 CV-CUDA（cvcuda/nvcv），按序执行、每步报告
+结果、失败即止：
+1. 检测运行环境：Mars GPU 驱动与 HTHPCC SDK（含 cu-bridge）在位；Python 3.12、
+   cmake ≥ 3.20、ninja 可用。
+2. 下载源码：git clone 本仓库（3rdparty 子模块已物化）。
+3. 编译：按 mars/QUICK_START.md §1 以 CMake + Ninja 构建（cu-bridge 编译链；
+   PIC 开、LTO 关），产出 Python wheel。
+4. 安装：隔离 venv 中 pip install 构建出的 cvcuda wheel。
+5. 运行 Demo 并验证：bash mars/tests/run_all.sh（API 面、数值算子、上游套件、
+   交叉对拍）。
+```
 
 ## 5. 编译
 
@@ -111,10 +114,8 @@ export HPCC_PATH=$HPCC_PATH CUDA_VISIBLE_DEVICES=<空闲卡>
 bash mars/tests/run_all.sh
 ```
 
-结果摘要（Mars GPU）：上游 Python 套件（59 文件）**469 passed / 3 failed**
-（白名单：2 例 match float32 已知移植缺陷 + 1 例厂商参考自身失败 parity）；
-API 面与厂商参考完全一致（cvcuda 233 / nvcv 92）；warp 32-lane 语义回归通过。
-详见 [AGENTS.md](AGENTS.md) §6。
+> 详细测试条件、逐项数据与已知缺陷（诚实摘要见 §2）：[AGENTS.md](AGENTS.md) §6；
+> runner 用法：[mars/tests/README.md](mars/tests/README.md)。
 
 ## 7. 运行（Demo）
 
